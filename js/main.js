@@ -3,14 +3,16 @@
 
 import { searchBooks, getPopularBooks, getBook } from './api.js';
 import {
-  getShelf, getSavedBook, saveBook, removeBook,
+  getShelf, getSavedBook, saveBook, updateBook, removeBook,
   getSortPreference, setSortPreference, SHELF_NAMES,
   getLastSearch, setLastSearch, clearLastSearch,
 } from './storage.js';
 import {
   renderBookCards, renderBookDetail, renderShelfList, renderStats, showMessage,
 } from './ui.js';
-import { validateForm, liveValidate, readForm, fillForm } from './form.js';
+import {
+  validateForm, liveValidate, readForm, fillForm, updateShelfFields, today,
+} from './form.js';
 import { setupNav } from './nav.js';
 import { getParam, updateParams, shelfUrl } from './url.js';
 import { showSaved } from './notify.js';
@@ -153,6 +155,21 @@ async function initBook() {
     document.getElementById('form-heading').textContent = `On your ${SHELF_NAMES[saved.shelf]} shelf`;
   }
 
+  // URL parameter: book.html?id=...&shelf=finished comes from "Mark finished" on My Shelves.
+  // Pick that shelf, fill in today as the finish date, and take the user straight to the form.
+  const moveTo = getParam('shelf');
+  if (moveTo && SHELF_NAMES[moveTo]) {
+    form.shelf.value = moveTo;
+    updateShelfFields(form);
+    if (moveTo === 'finished' && !form.dateFinished.value) form.dateFinished.value = today();
+    const heading = document.getElementById('form-heading');
+    heading.textContent = `Move to ${SHELF_NAMES[moveTo]}`;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    updateParams({ shelf: null }); // a refresh shouldn't keep re-picking the shelf
+  }
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     form.dataset.submitted = 'true';
@@ -192,7 +209,7 @@ function initShelves() {
     const all = getShelf();
     const shown = filter.value === 'all' ? all : all.filter((b) => b.shelf === filter.value);
 
-    renderStats(all, stats);
+    renderStats(all, stats, filter.value);
     renderShelfList(shown, list);
     list.hidden = shown.length === 0;
     empty.hidden = shown.length > 0;
@@ -207,8 +224,37 @@ function initShelves() {
     render();
   });
 
-  // One listener on the list handles every Remove button (event delegation)
+  // Clicking a number box shows that shelf. It works like picking it in the drop-down,
+  // so the drop-down, the URL, and the highlighted box all stay in sync.
+  stats.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-shelf]');
+    if (!link) return;
+    event.preventDefault();
+    filter.value = link.dataset.shelf;
+    filter.dispatchEvent(new Event('change'));
+    stats.querySelector(`[data-shelf="${link.dataset.shelf}"]`).focus(); // the box was re-drawn
+  });
+
+  // One listener on the list handles every Start reading and Remove button (event delegation)
   list.addEventListener('click', (event) => {
+    const startButton = event.target.closest('[data-start]');
+    if (startButton) {
+      const book = getSavedBook(startButton.dataset.start);
+      if (!book) return;
+      // Keep a start date the user already entered unless it was planned for the future
+      const started = book.dateStarted && book.dateStarted <= today() ? book.dateStarted : today();
+      updateBook(book.id, { shelf: 'reading', dateStarted: started, dateFinished: '', rating: null });
+      render();
+      showSaved({
+        title: 'Happy reading!',
+        message: `"${book.title}" moved to Currently Reading.`,
+        linkHref: shelfUrl('reading'),
+        linkText: 'View Currently Reading',
+      });
+      heading.focus(); // the button is gone, so move keyboard focus somewhere sensible
+      return;
+    }
+
     const button = event.target.closest('[data-remove]');
     if (!button) return;
     const book = getSavedBook(button.dataset.remove);

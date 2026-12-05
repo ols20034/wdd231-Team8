@@ -2,7 +2,7 @@
 
 import { coverUrl } from './api.js';
 import { SHELF_NAMES } from './storage.js';
-import { bookUrl } from './url.js';
+import { bookUrl, moveBookUrl, shelfUrl } from './url.js';
 
 // Text from the API goes inside our HTML, so escape it first.
 export function escapeHtml(text) {
@@ -110,7 +110,24 @@ function stars(rating) {
   return `<span class="rating" aria-label="Rated ${n} out of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
 }
 
-// My Shelves page: one row per saved book, each with a Remove button.
+// The "next step" button for a book, based on where it is now:
+//   Want to Read      -> Start reading (saved right here, no form needed)
+//   Currently Reading -> Mark finished (opens the book page to add a rating and finish date)
+//   Finished          -> nothing; Edit still lets you change anything
+function nextStepButton(book) {
+  const title = escapeHtml(book.title);
+  if (book.shelf === 'to-read') {
+    return `<button type="button" class="btn btn-primary btn-small" data-start="${escapeHtml(book.id)}"
+      aria-label="Start reading ${title}">Start reading</button>`;
+  }
+  if (book.shelf === 'reading') {
+    return `<a class="btn btn-primary btn-small" href="${moveBookUrl(book.id, 'finished')}"
+      aria-label="Mark finished: ${title}">Mark finished</a>`;
+  }
+  return '';
+}
+
+// My Shelves page: one row per saved book, with buttons to move it along, edit it, or remove it.
 export function renderShelfList(books, container) {
   container.innerHTML = books.map((book, index) => `
     <li class="shelf-item" style="--delay: ${index * 60}ms">
@@ -124,17 +141,26 @@ export function renderShelfList(books, container) {
           ${book.favorite ? '<span class="favorite" aria-label="Favorite">♥</span>' : ''}
         </p>
       </div>
-      <button type="button" class="btn btn-ghost" data-remove="${escapeHtml(book.id)}"
-        aria-label="Remove ${escapeHtml(book.title)} from shelf">Remove</button>
+      <div class="shelf-actions">
+        ${nextStepButton(book)}
+        <a class="btn btn-ghost btn-small" href="${bookUrl(book.id)}"
+          aria-label="Edit shelf, rating, or dates for ${escapeHtml(book.title)}">Edit</a>
+        <button type="button" class="btn btn-ghost btn-small" data-remove="${escapeHtml(book.id)}"
+          aria-label="Remove ${escapeHtml(book.title)} from shelf">Remove</button>
+      </div>
     </li>`).join('');
   handleBrokenCovers(container);
 }
 
-// The three number boxes at the top of My Shelves.
-export function renderStats(books, container) {
-  const count = (shelf) => books.filter((b) => b.shelf === shelf).length;
-  container.innerHTML = `
-    <li><span class="stat-num">${count('to-read')}</span> Want to Read</li>
-    <li><span class="stat-num">${count('reading')}</span> Reading</li>
-    <li><span class="stat-num">${count('finished')}</span> Finished</li>`;
+// The three number boxes at the top of My Shelves. Each one is a link to that shelf
+// (shelves.html?shelf=...); main.js filters in place instead of reloading the page.
+// The box for the shelf being shown gets aria-current so it's highlighted.
+export function renderStats(books, container, activeShelf = 'all') {
+  const boxes = [['to-read', 'Want to Read'], ['reading', 'Reading'], ['finished', 'Finished']];
+  container.innerHTML = boxes.map(([shelf, label]) => {
+    const count = books.filter((b) => b.shelf === shelf).length;
+    const current = shelf === activeShelf ? ' aria-current="true"' : '';
+    return `<li><a class="stat-link" href="${shelfUrl(shelf)}" data-shelf="${shelf}"${current}>
+      <span class="stat-num">${count}</span> ${label}</a></li>`;
+  }).join('');
 }

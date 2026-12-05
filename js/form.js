@@ -2,7 +2,7 @@
 // The form has novalidate, so these checks replace the browser's pop-ups
 // with messages written next to each field.
 
-function today() {
+export function today() {
   // yyyy-mm-dd in the user's own time zone, to compare with <input type="date"> values
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());

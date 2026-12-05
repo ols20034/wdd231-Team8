@@ -19,14 +19,31 @@
   margin-bottom: var(--space-lg);
 }
 
-.shelf-stats li {
+/* Each number box is a link to that shelf */
+.stat-link {
+  display: block;
+  height: 100%;
   background: var(--color-surface);
+  border: 2px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: var(--space-md) var(--space-sm);
   text-align: center;
   font-size: 0.85rem;
   color: var(--color-muted);
+  text-decoration: none;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.stat-link:hover {
+  border-color: var(--color-border);
+  transform: translateY(-2px);
+}
+
+/* The shelf being shown */
+.stat-link[aria-current="true"] {
+  border-color: var(--color-primary);
+  color: var(--color-text);
 }
 
 .stat-num {
@@ -90,10 +107,17 @@
   letter-spacing: 0.1em;
 }
 
-/* On phones the Remove button drops below the info */
-.shelf-item .btn {
+/* Start reading / Mark finished, Edit, and Remove sit in a row under the book info */
+.shelf-actions {
   grid-column: 1 / -1;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.btn-small {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.9rem;
 }
 
 .empty-state {
@@ -105,12 +129,8 @@
 }
 
 @media (min-width: 640px) {
-  .shelf-item {
-    grid-template-columns: 70px 1fr auto;
-  }
-
-  .shelf-item .btn {
-    grid-column: auto;
+  .shelf-actions {
+    grid-column: 2 / -1;
   }
 }
 

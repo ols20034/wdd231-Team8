@@ -35,6 +35,12 @@ export function saveBook(book) {
   setShelf(books);
 }
 
+// Change some fields on a saved book and keep its place in the list.
+// Used by the quick "Start reading" button on My Shelves.
+export function updateBook(id, changes) {
+  setShelf(getShelf().map((book) => (book.id === id ? { ...book, ...changes } : book)));
+}
+
 export function removeBook(id) {
   setShelf(getShelf().filter((book) => book.id !== id));
 }
