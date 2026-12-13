@@ -21,6 +21,15 @@ main {
   flex: 1;
 }
 
+/* Search results and book details arrive from the API after the page first paints.
+   Making <main> at least one screen tall keeps the footer below the fold, so content
+   loading in doesn't push it down (that counted as layout shift, CLS, in Lighthouse).
+   (My Shelves reads localStorage right away, so it doesn't need this.) */
+[data-page="home"] main,
+[data-page="book"] main {
+  min-height: 100vh;
+}
+
 h1, h2, h3 {
   font-family: var(--font-heading);
   line-height: 1.2;
@@ -139,7 +148,7 @@ select,
 textarea {
   font: inherit;
   padding: 0.6rem 0.75rem;
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--color-input-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
@@ -151,8 +160,7 @@ textarea:focus {
   border-color: var(--color-primary);
 }
 
-/* Styles for invalid fields once the user has interacted (JS adds .touched) */
-.touched:invalid,
+/* form.js adds .is-invalid to fields that fail validation */
 .is-invalid {
   border-color: var(--color-error);
 }
@@ -300,7 +308,5 @@ textarea:focus {
 .favorite {
   color: var(--color-primary);
   margin-left: var(--space-xs);
-
-
 }
 

@@ -3,7 +3,7 @@
 
 import { searchBooks, getPopularBooks, getBook } from './api.js';
 import {
-  getShelf, getSavedBook, saveBook, updateBook, removeBook,
+  getShelf, getSavedBook, saveBook, updateBook, removeBook, restoreBook,
   getSortPreference, setSortPreference, SHELF_NAMES,
   getLastSearch, setLastSearch, clearLastSearch,
 } from './storage.js';
@@ -14,8 +14,10 @@ import {
   validateForm, liveValidate, readForm, fillForm, updateShelfFields, today,
 } from './form.js';
 import { setupNav } from './nav.js';
-import { getParam, updateParams, shelfUrl } from './url.js';
-import { showSaved } from './notify.js';
+import { getParam, updateParams, shelfUrl, bookUrl } from './url.js';
+import { showSaved, showUndo, showProblem } from './notify.js';
+
+const STORAGE_PROBLEM = 'Your browser blocked saving (private browsing or full storage). Try a regular window.';
 
 setupNav();
 
@@ -102,6 +104,13 @@ async function initHome() {
       console.error(error);
       showMessage(grid, "Couldn't reach Open Library. Check your connection and try again.", 'error');
       status.textContent = 'Error loading books.';
+      // Retry button inside the error message runs the same search again
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn-primary btn-small';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => loadResults(searchQuery, searchType));
+      grid.querySelector('.message').append(retry);
     }
   }
 
@@ -123,11 +132,13 @@ async function initBook() {
   const article = document.querySelector('.book-detail');
   const formSection = document.querySelector('.shelf-form-section');
   const form = document.getElementById('shelf-form');
+  const status = document.getElementById('book-status');
 
   // URL parameter: book.html?id=OL45804W
   const id = getParam('id');
   if (!id || !/^OL\d+W$/.test(id)) {
     article.innerHTML = '<p class="message message-error">No book selected. <a href="index.html">Search for a book</a> to see its details.</p>';
+    status.textContent = 'No book selected.';
     return;
   }
 
@@ -137,11 +148,13 @@ async function initBook() {
   } catch (error) {
     console.error(error);
     article.innerHTML = '<p class="message message-error">Sorry, we couldn\'t load this book. <a href="index.html">Back to search</a></p>';
+    status.textContent = "Couldn't load this book.";
     return;
   }
 
   renderBookDetail(book, article);
   document.title = `${book.title} | Shelfwise`;
+  status.textContent = `Loaded ${book.title} by ${book.author}.`;
 
   // Show the form now that we have a book to save
   formSection.hidden = false;
@@ -177,7 +190,10 @@ async function initBook() {
 
     const isUpdate = Boolean(getSavedBook(book.id));
     const entry = { id: book.id, title: book.title, author: book.author, coverId: book.coverId, ...readForm(form) };
-    saveBook(entry);
+    if (!saveBook(entry)) {
+      showProblem(STORAGE_PROBLEM);
+      return;
+    }
 
     // Toast (wide screens) or dialog (phones) with a link straight to that shelf (URL parameter)
     showSaved({
@@ -243,7 +259,10 @@ function initShelves() {
       if (!book) return;
       // Keep a start date the user already entered unless it was planned for the future
       const started = book.dateStarted && book.dateStarted <= today() ? book.dateStarted : today();
-      updateBook(book.id, { shelf: 'reading', dateStarted: started, dateFinished: '', rating: null });
+      if (!updateBook(book.id, { shelf: 'reading', dateStarted: started, dateFinished: '', rating: null })) {
+        showProblem(STORAGE_PROBLEM);
+        return;
+      }
       render();
       showSaved({
         title: 'Happy reading!',
@@ -257,11 +276,25 @@ function initShelves() {
 
     const button = event.target.closest('[data-remove]');
     if (!button) return;
-    const book = getSavedBook(button.dataset.remove);
-    removeBook(button.dataset.remove);
+    // Remove right away (no "Are you sure?"), but offer Undo, since removing also
+    // throws away the rating and notes.
+    const removed = removeBook(button.dataset.remove);
+    if (!removed) return;
     render();
-    status.textContent = `Removed ${book ? book.title : 'book'} from your shelf.`;
     heading.focus(); // the button is gone, so move keyboard focus somewhere sensible
+    showUndo({
+      title: 'Removed',
+      message: `"${removed.book.title}" was taken off your shelf.`,
+      onUndo: () => {
+        restoreBook(removed);
+        render();
+        status.textContent = `Put ${removed.book.title} back on your shelf.`;
+        // The Undo button disappears with the toast, so put focus on the book that came back
+        const restored = list.querySelector(`.book-title a[href="${bookUrl(removed.book.id)}"]`);
+        if (restored) restored.focus();
+        else heading.focus(); // it's on a shelf that's filtered out right now
+      },
+    });
   });
 
   render();

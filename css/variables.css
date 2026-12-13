@@ -8,7 +8,8 @@
   --color-primary: #7a2e2e;       /* deep book-cloth red */
   --color-primary-dark: #5c1f1f;
   --color-accent: #c8963e;        /* gold leaf */
-  --color-border: #e4dbcf;
+  --color-border: #e4dbcf;        /* decorative lines and card edges */
+  --color-input-border: #8c7d70;  /* form controls: 3.98:1 on white (WCAG asks for 3:1) */
   --color-error: #b3261e;
   --color-success: #2e6b3f;
 
@@ -34,4 +35,4 @@
   --shadow: 0 2px 6px rgb(43 36 32 / 0.08);
   --shadow-hover: 0 10px 20px rgb(43 36 32 / 0.15);
   --max-width: 1100px;
-}
+}

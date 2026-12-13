@@ -23,20 +23,29 @@ function placeholderCover(book, extraClass = '') {
   return `<div class="cover ${placeholderClass(book.id)} ${extraClass}" aria-hidden="true"><span>${escapeHtml(book.title)}</span></div>`;
 }
 
+// Which cover files the browser can choose from, and how wide the cover is shown, for each
+// place we use covers. (Before, every cover used the card's list, so the big cover on the
+// book page could never load the L image and looked blurry on high-res screens.)
+const COVER_SOURCES = {
+  S: { files: [['S', 80], ['M', 180]], sizes: '70px' }, // My Shelves list
+  M: { files: [['S', 80], ['M', 180]], sizes: '(max-width: 768px) 80px, 180px' }, // search cards
+  L: { files: [['M', 180], ['L', 500]], sizes: '220px' }, // book page
+};
+
 // Real cover image if Open Library has one, otherwise a colored placeholder.
 // alt is empty on cards because the title is right underneath it.
 // priority = true for the first few cards so they load right away (helps Lighthouse LCP).
 function coverMarkup(book, size, extraClass = '', alt = '', priority = false) {
   if (!book.coverId) return placeholderCover(book, extraClass);
 
+  const { files, sizes } = COVER_SOURCES[size];
+  const srcset = files.map(([fileSize, width]) => `${coverUrl(book.coverId, fileSize)} ${width}w`).join(', ');
+
   return `<img
     class="cover cover-img ${extraClass}"
     src="${coverUrl(book.coverId, size)}"
-    srcset="
-      ${coverUrl(book.coverId, 'S')} 80w,
-      ${coverUrl(book.coverId, 'M')} 180w
-    "
-    sizes="(max-width: 768px) 80px, 180px"
+    srcset="${srcset}"
+    sizes="${sizes}"
     alt="${escapeHtml(alt)}"
     width="180"
     height="270"
@@ -107,7 +116,9 @@ export function renderBookDetail(book, article) {
 function stars(rating) {
   if (!rating) return '';
   const n = Number(rating);
-  return `<span class="rating" aria-label="Rated ${n} out of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+  // role="img" makes screen readers use the label instead of reading "black star" five times
+  // (aria-label on a plain <span> is ignored by most screen readers).
+  return `<span class="rating" role="img" aria-label="Rated ${n} out of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
 }
 
 // The "next step" button for a book, based on where it is now:
@@ -138,7 +149,7 @@ export function renderShelfList(books, container) {
         <p>
           <span class="badge badge-${book.shelf}">${SHELF_NAMES[book.shelf]}</span>
           ${stars(book.rating)}
-          ${book.favorite ? '<span class="favorite" aria-label="Favorite">♥</span>' : ''}
+          ${book.favorite ? '<span class="favorite" role="img" aria-label="Favorite">♥</span>' : ''}
         </p>
       </div>
       <div class="shelf-actions">

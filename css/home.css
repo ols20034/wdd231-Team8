@@ -16,6 +16,9 @@
 
 .search-form {
   display: grid;
+  /* minmax(0, 1fr) lets the column shrink below the inputs' built-in minimum width,
+     so the fields don't stick out of the card on 320px phones */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
   max-width: 720px;
   margin-inline: auto;
@@ -107,7 +110,7 @@
 
 @media (min-width: 640px) {
   .search-form {
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: start;
   }
 
@@ -116,9 +119,3 @@
   }
 }
 
-/* Books arrive from the API after the page first paints. Making <main> at least one
-   screen tall keeps the footer below the fold, so the cards loading in don't push it
-   down (that counted as layout shift, CLS, in Lighthouse). */
-main {
-  min-height: 100vh;
-}

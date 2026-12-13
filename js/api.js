@@ -6,13 +6,34 @@ const BASE = 'https://openlibrary.org';
 // so we can show "The Castle" instead of the original "Das Schloß".
 const SEARCH_FIELDS = 'key,title,author_name,first_publish_year,cover_i,editions,editions.title,editions.language';
 
+// Open Library can be slow. After this long we give up so the page can offer a Retry
+// button instead of spinning forever.
+const TIMEOUT_MS = 10000;
+
 // Shared helper: fetch a URL and return the parsed JSON, or throw a readable error.
 async function getJson(url) {
-  const response = await fetch(url);
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('Open Library took too long to answer');
+    throw error;
+  }
   if (!response.ok) {
     throw new Error(`Open Library returned ${response.status}`);
   }
   return response.json();
+}
+
+// Open Library merges duplicate works. The old ID then returns
+// { type: { key: "/type/redirect" }, location: "/works/OL...W" }, so follow it (at most twice).
+async function getWork(workId) {
+  let work = await getJson(`${BASE}/works/${encodeURIComponent(workId)}.json`);
+  for (let hops = 0; hops < 2 && work.type?.key === '/type/redirect' && work.location; hops++) {
+    work = await getJson(`${BASE}${work.location}.json`);
+  }
+  if (!work.title) throw new Error(`Work ${workId} has no title`);
+  return work;
 }
 
 // "/works/OL45804W" -> "OL45804W"
@@ -85,13 +106,17 @@ export async function getPopularBooks() {
 export async function getBook(workId) {
   // Ask for the work and its English title at the same time.
   const [work, titleResult] = await Promise.all([
-    getJson(`${BASE}/works/${encodeURIComponent(workId)}.json`),
+    getWork(workId),
     getJson(`${BASE}/search.json?q=key:/works/${encodeURIComponent(workId)}&lang=en&fields=key,title,first_publish_year,editions,editions.title,editions.language`)
       .catch(() => null), // if this fails we just use the original title
   ]);
-  const searchDoc = titleResult && titleResult.docs[0];
+  const searchDoc = titleResult?.docs?.[0];
 
-  const authorKeys = (work.authors || []).slice(0, 2).map((a) => a.author.key);
+  // Most works list authors as { author: { key } }, but a few use { key } directly.
+  const authorKeys = (work.authors || [])
+    .map((a) => a.author?.key || a.key)
+    .filter(Boolean)
+    .slice(0, 2);
   const authors = await Promise.all(
     authorKeys.map((key) =>
       getJson(`${BASE}${key}.json`)
@@ -109,7 +134,7 @@ export async function getBook(workId) {
   }
 
   return {
-    id: workId,
+    id: workId, // keep the ID from the URL so books saved under an old ID still match
     title: searchDoc ? englishTitle(searchDoc) : work.title,
     author: authors.filter(Boolean).join(', ') || 'Unknown author',
     description,

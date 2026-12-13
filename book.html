@@ -41,10 +41,12 @@
 
     <!-- main.js reads ?id= from the URL, fetches that work from Open Library,
          and ui.js fills in this article -->
-    
-    <article class="book-detail" aria-live="polite">
+    <article class="book-detail">
       <p class="message message-loading"><span class="spinner" aria-hidden="true"></span>Loading book…</p>
     </article>
+    <!-- Short "loaded" / "error" messages for screen readers (the whole article used to be
+         a live region, which read the entire description aloud) -->
+    <p id="book-status" class="visually-hidden" role="status"></p>
 
     <section class="shelf-form-section" aria-labelledby="form-heading" hidden>
       <h2 id="form-heading">Add to my shelf</h2>
@@ -116,4 +118,4 @@
     </div>
   </footer>
 </body>
-</html>
+</html>

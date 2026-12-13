@@ -61,6 +61,21 @@
   color: var(--color-text);
 }
 
+/* "Undo" button inside a toast */
+.toast-action {
+  justify-self: start;
+  margin-top: var(--space-sm);
+}
+
+/* Error toast (e.g. the browser wouldn't let us save) */
+.toast-error {
+  border-left-color: var(--color-error);
+}
+
+.toast-error .notify-icon {
+  background: var(--color-error);
+}
+
 /* Hovering or tabbing into the toast pauses the countdown */
 .toast:hover .notify-timer,
 .toast:focus-within .notify-timer {

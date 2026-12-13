@@ -21,35 +21,38 @@ function whenTimerEnds(timerEl, ms, fn) {
 }
 
 /* ---------- Toast ---------- */
-function toastRegion() {
-  let region = document.querySelector('.toast-region');
-  if (!region) {
-    region = document.createElement('div');
-    region.className = 'toast-region';
-    region.setAttribute('aria-live', 'polite'); // screen readers announce new toasts
-    document.body.append(region);
-  }
-  return region;
-}
+// The live region is added as soon as this module loads. Screen readers only announce
+// changes to a live region that already exists, so creating it at the same moment as the
+// first toast meant the first "Saved!" could go unannounced.
+const region = document.createElement('div');
+region.className = 'toast-region';
+region.setAttribute('aria-live', 'polite');
+document.body.append(region);
 
-function showToast({ title, message, linkHref, linkText }) {
+// action is optional: { text: 'Undo', onClick() {} } adds a button to the toast.
+function showToast({ title, message, linkHref, linkText, action, ms = TOAST_MS, isError = false }) {
   const toast = document.createElement('div');
-  toast.className = 'toast';
+  toast.className = isError ? 'toast toast-error' : 'toast';
   toast.innerHTML = `
-    <span class="notify-icon" aria-hidden="true">✓</span>
+    <span class="notify-icon" aria-hidden="true">${isError ? '!' : '✓'}</span>
     <div class="toast-body">
       <p class="toast-title"></p>
       <p class="toast-message"></p>
-      <a class="toast-link"></a>
     </div>
     <button type="button" class="toast-close" aria-label="Dismiss">&times;</button>
     <span class="notify-timer" aria-hidden="true"></span>`;
   // textContent so book titles can't inject HTML
   toast.querySelector('.toast-title').textContent = title;
   toast.querySelector('.toast-message').textContent = message;
-  const link = toast.querySelector('.toast-link');
-  link.href = linkHref;
-  link.textContent = linkText;
+  const body = toast.querySelector('.toast-body');
+
+  if (linkHref) {
+    const link = document.createElement('a');
+    link.className = 'toast-link';
+    link.href = linkHref;
+    link.textContent = linkText;
+    body.append(link);
+  }
 
   const dismiss = () => {
     if (toast.classList.contains('is-leaving')) return;
@@ -58,9 +61,27 @@ function showToast({ title, message, linkHref, linkText }) {
     setTimeout(() => toast.remove(), REDUCED_MOTION.matches ? 0 : 250);
   };
 
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost btn-small toast-action';
+    button.textContent = action.text;
+    button.addEventListener('click', () => {
+      action.onClick();
+      dismiss();
+    });
+    body.append(button);
+  }
+
   toast.querySelector('.toast-close').addEventListener('click', dismiss);
-  whenTimerEnds(toast.querySelector('.notify-timer'), TOAST_MS, dismiss);
-  toastRegion().append(toast);
+  const stop = whenTimerEnds(toast.querySelector('.notify-timer'), ms, dismiss);
+  // CSS pauses the countdown bar on hover/focus. With reduced motion there's no bar,
+  // so hovering or focusing the toast keeps it open until it's dismissed.
+  if (REDUCED_MOTION.matches) {
+    toast.addEventListener('pointerenter', stop);
+    toast.addEventListener('focusin', stop);
+  }
+  region.append(toast);
 }
 
 /* ---------- Dialog ---------- */
@@ -122,4 +143,15 @@ function showDialog({ title, message, linkHref, linkText }) {
 export function showSaved(details) {
   if (SMALL_SCREEN.matches) showDialog(details);
   else showToast(details);
+}
+
+// A toast with a button, e.g. "Removed. [Undo]". Always a toast (on phones too) so it
+// doesn't block the page, and it stays up longer so there's time to press the button.
+export function showUndo({ title, message, onUndo }) {
+  showToast({ title, message, action: { text: 'Undo', onClick: onUndo }, ms: 8000 });
+}
+
+// Something went wrong (for example, the browser wouldn't let us save).
+export function showProblem(message) {
+  showToast({ title: "Couldn't save", message, ms: 8000, isError: true });
 }
