@@ -54,9 +54,15 @@ function showToast({ title, message, linkHref, linkText, action, ms = TOAST_MS, 
     body.append(link);
   }
 
+  // Where keyboard focus was before the toast took it (see the action button below)
+  let returnFocusTo = null;
+
   const dismiss = () => {
     if (toast.classList.contains('is-leaving')) return;
     toast.classList.add('is-leaving');
+    // If focus is still inside the toast (e.g. the user pressed the X), put it back where
+    // it was so it doesn't get lost when the toast is removed.
+    if (returnFocusTo && toast.contains(document.activeElement)) returnFocusTo.focus();
     // remove after the slide-out animation (or right away with reduced motion)
     setTimeout(() => toast.remove(), REDUCED_MOTION.matches ? 0 : 250);
   };
@@ -82,6 +88,14 @@ function showToast({ title, message, linkHref, linkText, action, ms = TOAST_MS, 
     toast.addEventListener('focusin', stop);
   }
   region.append(toast);
+
+  // A toast with a button (like Undo) is added at the end of the page, so a keyboard user
+  // would have to Tab past every book and the footer before it timed out. Move focus onto
+  // the button instead. Focus inside the toast also pauses the countdown.
+  if (action) {
+    returnFocusTo = document.activeElement;
+    body.querySelector('.toast-action').focus();
+  }
 }
 
 /* ---------- Dialog ---------- */

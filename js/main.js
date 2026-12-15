@@ -87,12 +87,19 @@ async function initHome() {
     loadResults('', 'title');
   });
 
+  // Each load gets a number. If the user starts a new load (Clear, Try again) before an
+  // older one finishes, the older response is ignored so it can't replace newer results.
+  let latestRequest = 0;
+
   async function loadResults(searchQuery, searchType) {
+    const request = ++latestRequest;
     heading.textContent = searchQuery ? `Results for "${searchQuery}"` : 'Popular Reads';
     showMessage(grid, 'Loading books…', 'loading');
     books = [];
     try {
-      books = searchQuery ? await searchBooks(searchQuery, searchType) : await getPopularBooks();
+      const results = searchQuery ? await searchBooks(searchQuery, searchType) : await getPopularBooks();
+      if (request !== latestRequest) return; // a newer search has started
+      books = results;
       if (books.length === 0) {
         showMessage(grid, `No books found for "${searchQuery}". Try a different spelling or search by author.`);
         status.textContent = 'No results found.';
@@ -101,6 +108,7 @@ async function initHome() {
       draw();
       status.textContent = `${books.length} books loaded.`;
     } catch (error) {
+      if (request !== latestRequest) return; // a newer search has started
       console.error(error);
       showMessage(grid, "Couldn't reach Open Library. Check your connection and try again.", 'error');
       status.textContent = 'Error loading books.';

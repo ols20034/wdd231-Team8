@@ -4,11 +4,14 @@ import { coverUrl } from './api.js';
 import { SHELF_NAMES } from './storage.js';
 import { bookUrl, moveBookUrl, shelfUrl } from './url.js';
 
-// Text from the API goes inside our HTML, so escape it first.
+// Text from the API goes inside our HTML (including attributes like alt="..." and
+// aria-label="..."), so escape it first. The textContent/innerHTML trick only escapes
+// & < >, so quotes are replaced too. Otherwise a title with a " in it could end the
+// attribute early and add its own attributes (like onfocus="...").
 export function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text ?? '';
-  return div.innerHTML;
+  return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
 // Pick one of the six placeholder colors (.cover-1 to .cover-6) based on the id,

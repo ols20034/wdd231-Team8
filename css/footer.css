@@ -21,6 +21,11 @@
   color: var(--color-accent);
 }
 
+/* Gold focus ring on the dark footer (5.73:1); dark red wouldn't show up here */
+.site-footer :focus-visible {
+  outline-color: var(--color-accent);
+}
+
 @media (min-width: 640px) {
   .footer-inner {
     flex-direction: row;

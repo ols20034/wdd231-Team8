@@ -65,8 +65,10 @@ ul {
 }
 
 /* Keyboard focus: always visible */
+/* Dark red is 9.3:1 on white. The old gold was only 2.66:1 (WCAG asks for 3:1).
+   The footer is dark, so it keeps the gold ring (see footer.css). */
 :focus-visible {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }
 
